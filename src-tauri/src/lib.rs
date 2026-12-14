@@ -64,6 +64,11 @@ fn set_browser_bounds(app: tauri::AppHandle, top: f64, visible: bool) -> Result<
     let scale = window.scale_factor().map_err(|error| error.to_string())?;
     let webview = app.get_webview("browser").ok_or("Browser view is not available")?;
 
+    if !visible {
+        webview.set_position(LogicalPosition::new(0.0, 0.0)).map_err(|error| error.to_string())?;
+        return webview.set_size(LogicalSize::new(1.0, 1.0)).map_err(|error| error.to_string());
+    }
+
     webview
         .set_position(LogicalPosition::new(0.0, top))
         .map_err(|error| error.to_string())?;
@@ -91,8 +96,8 @@ pub fn run() {
             let start_url = Url::parse("https://www.google.com").expect("valid start URL");
             window.add_child(
                 WebviewBuilder::new("browser", WebviewUrl::External(start_url)),
-                LogicalPosition::new(0.0, 112.0),
-                LogicalSize::new(1180.0, 668.0),
+                LogicalPosition::new(0.0, 0.0),
+                LogicalSize::new(1.0, 1.0),
             )?;
 
             Ok(())
