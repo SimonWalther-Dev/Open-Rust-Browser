@@ -22,6 +22,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install
+      - run: npx tauri icon src-tauri/icons/app-icon.svg
       - run: npm run tauri build
       - uses: actions/upload-artifact@v4
         if: always()
