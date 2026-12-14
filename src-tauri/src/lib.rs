@@ -58,7 +58,7 @@ fn go_forward(app: tauri::AppHandle) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-const TOOLBAR_HEIGHT: f64 = 120.0;
+const TOOLBAR_HEIGHT: f64 = 131.0;
 
 fn update_webview_layout(window: &tauri::Window, browser_visible: bool) -> Result<(), String> {
     let physical = window.inner_size().map_err(|e| e.to_string())?;
@@ -66,9 +66,13 @@ fn update_webview_layout(window: &tauri::Window, browser_visible: bool) -> Resul
     let width = physical.width as f64 / scale;
     let height = physical.height as f64 / scale;
 
+    // When a website is open, keep the app webview limited to the toolbar.
+    // A full-window transparent webview still captures mouse/keyboard input and
+    // prevents users from interacting with the website underneath it.
     let ui = window.get_webview("main").ok_or("UI webview is not available")?;
     ui.set_position(LogicalPosition::new(0.0, 0.0)).map_err(|e| e.to_string())?;
-    ui.set_size(LogicalSize::new(width, height)).map_err(|e| e.to_string())?;
+    let ui_height = if browser_visible { TOOLBAR_HEIGHT } else { height };
+    ui.set_size(LogicalSize::new(width, ui_height)).map_err(|e| e.to_string())?;
 
     let browser = window.get_webview("browser").ok_or("Browser webview is not available")?;
     if browser_visible {
