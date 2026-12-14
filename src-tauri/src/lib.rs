@@ -82,7 +82,8 @@ fn update_webview_layout(window: &tauri::Window, browser_visible: bool) -> Resul
 }
 
 #[tauri::command]
-fn set_browser_visible(app: tauri::AppHandle, visible: bool) -> Result<(), String> {
+fn set_browser_visible(app: tauri::AppHandle, visible_state: tauri::State<'_, Arc<AtomicBool>>, visible: bool) -> Result<(), String> {
+    visible_state.store(visible, Ordering::Relaxed);
     let window = app.get_window("main").ok_or("Main window is not available")?;
     update_webview_layout(&window, visible)
 }
@@ -90,6 +91,7 @@ fn set_browser_visible(app: tauri::AppHandle, visible: bool) -> Result<(), Strin
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(Arc::new(AtomicBool::new(false)))
         .setup(|app| {
             let window = tauri::Window::builder(app, "main")
                 .title("Open Rust Browser")
@@ -119,7 +121,7 @@ pub fn run() {
                 ),
             )?;
 
-            let browser_visible = Arc::new(AtomicBool::new(false));
+            let browser_visible = app.state::<Arc<AtomicBool>>().inner().clone();
             let resize_window = window.clone();
             let resize_visible = browser_visible.clone();
             window.on_window_event(move |event| {
