@@ -93,11 +93,25 @@ pub fn run() {
                 .center()
                 .build()?;
 
+            // The remote browser view is created first so the transparent app UI
+            // can sit above it and keep the toolbar visible while browsing.
             let start_url = Url::parse("https://www.google.com").expect("valid start URL");
             window.add_child(
                 WebviewBuilder::new("browser", WebviewUrl::External(start_url)),
                 LogicalPosition::new(0.0, 0.0),
                 LogicalSize::new(1.0, 1.0),
+            )?;
+
+            let app_size = window.inner_size()?;
+            let scale = window.scale_factor()?;
+            window.add_child(
+                WebviewBuilder::new("main", WebviewUrl::App("index.html".into()))
+                    .transparent(true),
+                LogicalPosition::new(0.0, 0.0),
+                LogicalSize::new(
+                    app_size.width as f64 / scale,
+                    app_size.height as f64 / scale,
+                ),
             )?;
 
             Ok(())
