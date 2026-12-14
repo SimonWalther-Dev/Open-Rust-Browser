@@ -58,7 +58,7 @@ fn go_forward(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn set_browser_bounds(app: tauri::AppHandle, top: f64) -> Result<(), String> {
+fn set_browser_bounds(app: tauri::AppHandle, top: f64, visible: bool) -> Result<(), String> {
     let window = app.get_window("main").ok_or("Main window is not available")?;
     let size = window.inner_size().map_err(|error| error.to_string())?;
     let scale = window.scale_factor().map_err(|error| error.to_string())?;
