@@ -1,4 +1,5 @@
-use tauri::{webview::WebviewBuilder, LogicalPosition, LogicalSize, Manager, WebviewUrl};
+use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
+use tauri::{webview::WebviewBuilder, LogicalPosition, LogicalSize, Manager, WebviewUrl, WindowEvent};
 use url::Url;
 
 fn normalize_url(input: &str) -> Result<Url, String> {
@@ -57,29 +58,33 @@ fn go_forward(app: tauri::AppHandle) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-#[tauri::command]
-fn set_browser_bounds(app: tauri::AppHandle, top: f64, visible: bool) -> Result<(), String> {
-    let window = app.get_window("main").ok_or("Main window is not available")?;
-    let size = window.inner_size().map_err(|error| error.to_string())?;
-    let scale = window.scale_factor().map_err(|error| error.to_string())?;
-    let webview = app.get_webview("browser").ok_or("Browser view is not available")?;
+const TOOLBAR_HEIGHT: f64 = 120.0;
 
-    if !visible {
-        webview.set_position(LogicalPosition::new(0.0, 0.0)).map_err(|error| error.to_string())?;
-        return webview.set_size(LogicalSize::new(1.0, 1.0)).map_err(|error| error.to_string());
+fn update_webview_layout(window: &tauri::Window, browser_visible: bool) -> Result<(), String> {
+    let physical = window.inner_size().map_err(|e| e.to_string())?;
+    let scale = window.scale_factor().map_err(|e| e.to_string())?;
+    let width = physical.width as f64 / scale;
+    let height = physical.height as f64 / scale;
+
+    let ui = window.get_webview("main").ok_or("UI webview is not available")?;
+    ui.set_position(LogicalPosition::new(0.0, 0.0)).map_err(|e| e.to_string())?;
+    ui.set_size(LogicalSize::new(width, height)).map_err(|e| e.to_string())?;
+
+    let browser = window.get_webview("browser").ok_or("Browser webview is not available")?;
+    if browser_visible {
+        browser.set_position(LogicalPosition::new(0.0, TOOLBAR_HEIGHT)).map_err(|e| e.to_string())?;
+        browser.set_size(LogicalSize::new(width, (height - TOOLBAR_HEIGHT).max(1.0))).map_err(|e| e.to_string())?;
+    } else {
+        browser.set_position(LogicalPosition::new(0.0, 0.0)).map_err(|e| e.to_string())?;
+        browser.set_size(LogicalSize::new(1.0, 1.0)).map_err(|e| e.to_string())?;
     }
-
-    webview
-        .set_position(LogicalPosition::new(0.0, top))
-        .map_err(|error| error.to_string())?;
-    webview
-        .set_size(LogicalSize::new(
-            size.width as f64 / scale,
-            (size.height as f64 / scale - top).max(0.0),
-        ))
-        .map_err(|error| error.to_string())?;
-
     Ok(())
+}
+
+#[tauri::command]
+fn set_browser_visible(app: tauri::AppHandle, visible: bool) -> Result<(), String> {
+    let window = app.get_window("main").ok_or("Main window is not available")?;
+    update_webview_layout(&window, visible)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -114,6 +119,15 @@ pub fn run() {
                 ),
             )?;
 
+            let browser_visible = Arc::new(AtomicBool::new(false));
+            let resize_window = window.clone();
+            let resize_visible = browser_visible.clone();
+            window.on_window_event(move |event| {
+                if let WindowEvent::Resized(_) = event {
+                    let _ = update_webview_layout(&resize_window, resize_visible.load(Ordering::Relaxed));
+                }
+            });
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -121,7 +135,7 @@ pub fn run() {
             reload,
             go_back,
             go_forward,
-            set_browser_bounds
+            set_browser_visible
         ])
         .run(tauri::generate_context!())
         .expect("error while running Open Rust Browser");
